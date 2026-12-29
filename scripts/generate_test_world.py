@@ -5,7 +5,13 @@ Run inside Blender:
 """
 import json
 import os
+import sys
 from pathlib import Path
+
+# Blender sets sys.path[0] to the scripts/ directory. Add the repository
+# root so the checked-out procgen_maps add-on package can be imported.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 
 import bpy
 import procgen_maps
