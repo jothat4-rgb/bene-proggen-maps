@@ -1,0 +1,59 @@
+name: Build and publish playable suburb test
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: World seed
+        required: true
+        default: "42"
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: playable-map-pages
+  cancel-in-progress: true
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      BLENDER_VERSION: 4.5.11
+      BLENDER_SERIES: Blender4.5
+      PROCGEN_SEED: ${{ inputs.seed }}
+      PROCGEN_OUTPUT_DIR: ${{ github.workspace }}/output
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Install Blender runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon0 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxrandr2 libxinerama1 libxcursor1 libgl1 libegl1 libsm6 libice6
+      - name: Download portable Blender
+        run: |
+          curl -fL -o blender.tar.xz "https://download.blender.org/release/${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          mkdir blender
+          tar -xf blender.tar.xz -C blender --strip-components=1
+      - name: Generate mobile-friendly world
+        run: ./blender/blender --background --factory-startup --python-exit-code 1 --python scripts/generate_test_world.py
+      - name: Assemble browser game
+        run: |
+          mkdir -p site
+          cp web-demo/index.html site/index.html
+          cp output/procgen_maps.glb site/world.glb
+          cp output/procgen_maps_showcase.png site/preview.png
+          cp output/generation-report.json site/generation-report.json
+          ls -lh site
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
