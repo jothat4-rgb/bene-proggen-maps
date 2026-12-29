@@ -1,0 +1,60 @@
+name: Generate Test World
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "World seed (same seed produces the same layout)"
+        required: true
+        default: "42"
+        type: string
+
+jobs:
+  generate:
+    name: Generate suburban test world
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BLENDER_VERSION: 4.5.11
+      BLENDER_SERIES: Blender4.5
+      PROCGEN_SEED: ${{ inputs.seed }}
+      PROCGEN_OUTPUT_DIR: ${{ github.workspace }}/output
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install Blender runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon0 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxrandr2 \
+            libxinerama1 libxcursor1 libgl1 libegl1 libsm6 libice6
+
+      - name: Cache portable Blender
+        id: blender-cache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-${{ env.BLENDER_VERSION }}-linux-x64
+
+      - name: Download portable Blender
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o blender.tar.xz "https://download.blender.org/release/${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          mkdir blender
+          tar -xf blender.tar.xz -C blender --strip-components=1
+
+      - name: Generate world and exports
+        run: |
+          ./blender/blender --version
+          ./blender/blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/generate_test_world.py
+
+      - name: Upload generated world
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procgen-maps-suburban-world
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7
