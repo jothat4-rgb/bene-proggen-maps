@@ -27,7 +27,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWi
 document.body.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xddeeff,0x566044,2.0));
 const sun=new THREE.DirectionalLight(0xffe2b4,2.2); sun.position.set(-100,180,80); scene.add(sun);
-const ray=new THREE.Raycaster(); const down=new THREE.Vector3(0,-1,0); let floor=null, colliders=[], ready=false, active=false;
+const ray=new THREE.Raycaster(); const down=new THREE.Vector3(0,-1,0); let floor=null, colliders=[], collisionGrid=new Map(), ready=false, active=false;
 let px=0,pz=0,py=3,yaw=0,pitch=0,velY=0; const radius=.55, eye=1.65, keys={};
 const loader=new GLTFLoader();
 loader.load('./world.glb',g=>{
@@ -42,6 +42,7 @@ loader.load('./world.glb',g=>{
   if(n==='ground-col'){o.visible=false;}
  });
  world.updateMatrixWorld(true);
+ const cell=32; for(const b of colliders){const ax=Math.floor(b.min.x/cell),bx=Math.floor(b.max.x/cell),az=Math.floor(b.min.z/cell),bz=Math.floor(b.max.z/cell);for(let x=ax;x<=bx;x++)for(let z=az;z<=bz;z++){const k=x+','+z;if(!collisionGrid.has(k))collisionGrid.set(k,[]);collisionGrid.get(k).push(b);}}
  if(!floor){status.textContent='Loaded, but no walkable floor mesh was found.';loading.textContent='Map loaded without walkable floor';return;}
  // Spawn close to the map centre and settle onto the exported walkable surface.
  px=0;pz=0;const h=groundHeight(px,pz);if(Number.isFinite(h))py=h+eye;else py=8;
@@ -50,7 +51,7 @@ loader.load('./world.glb',g=>{
  document.querySelector('#stick').style.display='block';document.querySelector('#lookhint').style.display='block';
 },p=>{if(p.total)loading.textContent='Loading neighborhood… '+Math.round(p.loaded/p.total*100)+'%';},e=>{loading.textContent='Could not load world.glb. Refresh to retry.';status.textContent='World download failed';console.error(e);});
 function groundHeight(x,z){if(!floor)return NaN;ray.set(new THREE.Vector3(x,150,z),down);const hit=ray.intersectObject(floor,true)[0];return hit?hit.point.y:NaN;}
-function blocked(x,z,y){for(const b of colliders){if(x>b.max.x+radius||x<b.min.x-radius||z>b.max.z+radius||z<b.min.z-radius)continue;if(y-eye<b.max.y+.15&&y-eye+1.8>b.min.y)return true;}return false;}
+function blocked(x,z,y){const nearby=collisionGrid.get(Math.floor(x/32)+','+Math.floor(z/32))||[];for(const b of nearby){if(x>b.max.x+radius||x<b.min.x-radius||z>b.max.z+radius||z<b.min.z-radius)continue;if(y-eye<b.max.y+.15&&y-eye+1.8>b.min.y)return true;}return false;}
 function look(dx,dy){yaw-=dx*.004;pitch=Math.max(-1.25,Math.min(1.25,pitch-dy*.004));}
 document.querySelector('#play').onclick=()=>{active=true;start.hidden=true;if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();};
 document.addEventListener('pointerlockchange',()=>{});
